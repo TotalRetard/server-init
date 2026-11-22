@@ -28,14 +28,22 @@ usermod -aG sudo ddos
 echo "ddos ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/ddos
 chmod 440 /etc/sudoers.d/ddos
 
-# 3. Пользователь amnezia (вход только по ключу, ограниченный sudo для Docker и AWG)
+# 3. Пользователь amnezia (вход только по ключу, права для развертывания и работы Docker/AWG)
 id -u amnezia &>/dev/null || useradd -m -s /bin/bash amnezia
-usermod -aG docker amnezia 2>/dev/null || true
 usermod -aG sudo amnezia
+usermod -aG docker amnezia 2>/dev/null || true
 
 cat << 'EOF' > /etc/sudoers.d/amnezia
 Cmnd_Alias AMNEZIA_CMDS = \
     /usr/bin/docker, \
+    /usr/bin/apt-get, \
+    /usr/bin/dpkg, \
+    /usr/bin/curl, \
+    /usr/bin/wget, \
+    /usr/bin/gpg, \
+    /usr/bin/install, \
+    /usr/bin/systemctl, \
+    /usr/sbin/ufw, \
     /usr/sbin/iptables, \
     /usr/sbin/ip6tables, \
     /usr/sbin/ip, \
@@ -44,8 +52,11 @@ Cmnd_Alias AMNEZIA_CMDS = \
     /usr/bin/tee, \
     /usr/bin/cat, \
     /usr/bin/rm, \
+    /usr/bin/cp, \
+    /usr/bin/mv, \
     /usr/bin/chmod, \
-    /usr/bin/cp
+    /usr/bin/chown, \
+    /usr/bin/sed
 
 amnezia ALL=(ALL) NOPASSWD: AMNEZIA_CMDS
 EOF

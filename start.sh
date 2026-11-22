@@ -52,7 +52,7 @@ chmod 440 /etc/sudoers.d/amnezia
 
 # 4. Установка индивидуальных SSH-ключей
 mkdir -p /home/ddos/.ssh
-echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKHJhc49608rUt11WVP5lFDKhJjEUcQF1hsIsPcJx542" > /home/ddos/.ssh/authorized_keys
+echo "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCsXdaBWg5wnF0daV4i+Y9AcqEtV3GgE2/R+0w+w9N8la9Uar3wf0cem42l5afp86oDdp6ChPA2Jh+iTiin/NVkAPs+iOWV0ICCNZ5nyhN3hetLFOkH6mx/B4GAb6BWbhz+fo4SxntFcLhd6UmQ3PWpQRPEkDAQ/ffvTq1DVTE8jxIZ8mQ8Z/op6ZrnEGXThRyXY+IfFoROp5WKeYJJFcx7odfUV2w2FXJOSGixN2iTQ/r+Xgi6hFARPidd779XiOpwdhFUZ0Q2FEqVt1wcGbr8l5AwN8cmjh2mrTRcXUsYV1y/0X7Jx2qb39TDdpdfuJCjVvxqm+R4KO6BAS0TPIvX" > /home/ddos/.ssh/authorized_keys
 chown -R ddos:ddos /home/ddos/.ssh
 chmod 700 /home/ddos/.ssh
 chmod 600 /home/ddos/.ssh/authorized_keys

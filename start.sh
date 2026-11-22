@@ -31,6 +31,7 @@ chmod 440 /etc/sudoers.d/ddos
 # 3. Пользователь amnezia (вход только по ключу, ограниченный sudo для Docker и AWG)
 id -u amnezia &>/dev/null || useradd -m -s /bin/bash amnezia
 usermod -aG docker amnezia 2>/dev/null || true
+usermod -aG sudo amnezia
 
 cat << 'EOF' > /etc/sudoers.d/amnezia
 Cmnd_Alias AMNEZIA_CMDS = \

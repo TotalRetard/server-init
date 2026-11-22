@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Запрос порта SSH напрямую из терминала (/dev/tty работает даже при запуске через curl | bash)
+while true; do
+    read -rp "Введите новый порт для SSH (1024-65535) [по умолчанию 2222]: " SSH_PORT </dev/tty
+    SSH_PORT=${SSH_PORT:-2222}
+    if [[ "$SSH_PORT" =~ ^[0-9]+$ ]] && [ "$SSH_PORT" -ge 1024 ] && [ "$SSH_PORT" -le 65535 ]; then
+        break
+    fi
+    echo "Ошибка: введите целое число от 1024 до 65535."
+done
+
+echo "Выбран порт SSH: $SSH_PORT"
+
+# 0. Обновление пакетов без интерактивных запросов
+export DEBIAN_FRONTEND=noninteractive
+export NEEDRESTART_MODE=a
+apt-get update -qq
+apt-get upgrade -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold"
+
+# 1. Блокировка пароля root
+passwd -l root
+
+# 2. Пользователь ddos (вход только по ключу, полный sudo без пароля)
+id -u ddos &>/dev/null || useradd -m -s /bin/bash ddos
+usermod -aG sudo ddos
+echo "ddos ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/ddos
+chmod 440 /etc/sudoers.d/ddos
+
+# 3. Пользователь amnezia (вход только по ключу, ограниченный sudo для Docker и AWG)
+id -u amnezia &>/dev/null || useradd -m -s /bin/bash amnezia
+usermod -aG docker amnezia 2>/dev/null || true
+
+cat << 'EOF' > /etc/sudoers.d/amnezia
+Cmnd_Alias AMNEZIA_CMDS = \
+    /usr/bin/docker, \
+    /usr/sbin/iptables, \
+    /usr/sbin/ip6tables, \
+    /usr/sbin/ip, \
+    /usr/sbin/sysctl, \
+    /usr/bin/mkdir, \
+    /usr/bin/tee, \
+    /usr/bin/cat, \
+    /usr/bin/rm, \
+    /usr/bin/chmod, \
+    /usr/bin/cp
+
+amnezia ALL=(ALL) NOPASSWD: AMNEZIA_CMDS
+EOF
+chmod 440 /etc/sudoers.d/amnezia
+
+# 4. Установка индивидуальных SSH-ключей
+mkdir -p /home/ddos/.ssh
+echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKHJhc49608rUt11WVP5lFDKhJjEUcQF1hsIsPcJx542" > /home/ddos/.ssh/authorized_keys
+chown -R ddos:ddos /home/ddos/.ssh
+chmod 700 /home/ddos/.ssh
+chmod 600 /home/ddos/.ssh/authorized_keys
+
+mkdir -p /home/amnezia/.ssh
+echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHJlwgOJiOQlqwrmjGkM0MsqRqTlz3ZwlpiPS4VQ2VBP" > /home/amnezia/.ssh/authorized_keys
+chown -R amnezia:amnezia /home/amnezia/.ssh
+chmod 700 /home/amnezia/.ssh
+chmod 600 /home/amnezia/.ssh/authorized_keys
+
+# 5. Настройка SSH-сервера и открытие порта в UFW (если фаервол включен)
+rm -f /etc/ssh/sshd_config.d/*.conf
+cat << EOF > /etc/ssh/sshd_config.d/99-hardening.conf
+Port ${SSH_PORT}
+PermitRootLogin no
+PasswordAuthentication no
+PubkeyAuthentication yes
+ChallengeResponseAuthentication no
+UsePAM yes
+EOF
+
+if command -v ufw &>/dev/null && ufw status | grep -q "Status: active"; then
+    ufw allow "${SSH_PORT}/tcp"
+fi
+
+sshd -t
+
+# 6. Установка и настройка Fail2ban
+apt-get install -y fail2ban
+cat << EOF > /etc/fail2ban/jail.local
+[sshd]
+enabled = true
+port = ${SSH_PORT}
+filter = sshd
+backend = systemd
+maxretry = 3
+bantime = 3600
+findtime = 600
+EOF
+systemctl enable --now fail2ban
+
+echo "=========================================="
+echo "Готово! Настроен порт SSH: ${SSH_PORT}"
+echo "Для перезагрузки и применения всех изменений введите:"
+echo "reboot"
+echo "=========================================="
